@@ -14,6 +14,7 @@
   --top:env(safe-area-inset-top,0px); --bot:env(safe-area-inset-bottom,0px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
   font-family:system-ui,"Roboto","Segoe UI",sans-serif;overscroll-behavior:none}
 body{position:fixed;inset:0;overflow:hidden;-webkit-user-select:none;user-select:none}
@@ -104,7 +105,10 @@ section.on{display:block;animation:fade .22s ease}
 .bill{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:16px;margin-bottom:10px;min-height:58px;transition:background .2s}
 .bill.paid{background:rgba(42,157,143,.15)}
 .bill.due{background:rgba(231,111,81,.11)}
-.bill .bn{flex:1;font-size:15px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bill .bn{flex:1;min-width:0}
+.bill .bt{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bill .bs{font-size:11.5px;color:var(--mute);margin-top:2px}
+.bill .ba.unset{font-size:13px;color:var(--mute);box-shadow:inset 0 0 0 1.5px rgba(0,0,0,.12);padding:7px 11px}
 .bill .ba{font-size:14.5px;font-variant-numeric:tabular-nums;padding:8px 6px;border-radius:10px;color:var(--ink)}
 .bill .ba:active{background:rgba(0,0,0,.06)}
 .chk{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#fff;color:transparent;box-shadow:inset 0 0 0 1.8px #cfd5db;transition:.15s}
@@ -130,11 +134,12 @@ nav button.on{color:var(--ink)}
 #ov{position:fixed;inset:0;background:rgba(20,28,36,.38);display:none;align-items:center;justify-content:center;padding:18px;z-index:20;backdrop-filter:blur(2px)}
 #ov.open{display:flex;animation:fadeo .18s ease}
 @keyframes fadeo{from{opacity:0}to{opacity:1}}
-#dlg{width:100%;max-width:400px;max-height:calc(100dvh - 36px);overflow-y:auto;background:#fff;border-radius:24px;padding:18px;
+#dlg{width:100%;max-width:400px;max-height:calc(100dvh - 36px);overflow-y:auto;overflow-x:hidden;background:#fff;border-radius:24px;padding:18px;
   box-shadow:0 24px 60px rgba(0,0,0,.25);animation:pop .2s ease;scrollbar-width:none}
 #dlg::-webkit-scrollbar{display:none}
 @keyframes pop{from{transform:translateY(14px) scale(.98);opacity:0}to{transform:none;opacity:1}}
 #dlg h3{margin:2px 0 14px;font-size:17px}
+#dlg input{max-width:100%;min-width:0}
 #dlg p.hint,.hint{font-size:12px;color:var(--mute);margin:4px 2px 0;line-height:1.45;min-height:0}
 .seg{display:grid;grid-template-columns:1fr 1fr;background:var(--field);border-radius:14px;padding:4px;margin-bottom:14px}
 .seg button{padding:10px;border-radius:11px;font-weight:600;font-size:14px;color:var(--mute);transition:.15s}
@@ -151,8 +156,8 @@ nav button.on{color:var(--ink)}
 .chip.on{background:var(--ink);color:#fff}
 .chip.add{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line);color:var(--mute)}
 .newcat{display:flex;gap:8px;margin-top:10px}
-.newcat input{flex:1;padding:11px 14px;border:0;border-radius:12px;background:var(--field);font-size:16px;outline:none}
-.newcat button{padding:0 16px;border-radius:12px;background:var(--green);color:#fff;font-weight:600}
+.newcat input{flex:1;min-width:0;padding:11px 14px;border:0;border-radius:12px;background:var(--field);font-size:16px;outline:none}
+.newcat button{flex:none;padding:0 16px;border-radius:12px;background:var(--green);color:#fff;font-weight:600}
 .sws{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:2px}
 .sw{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;background:var(--field);font-weight:600;font-size:14px}
 .sw input{display:none}
@@ -161,6 +166,7 @@ nav button.on{color:var(--ink)}
 .sw input:checked+span{background:var(--green)}
 .sw input:checked+span::after{transform:translateX(16px)}
 .sw.pto input:checked+span{background:var(--blue)}
+.sw.full{margin-top:14px}
 .link{display:block;margin:14px auto 0;font-size:12.5px;color:var(--red);font-weight:600;padding:6px 10px}
 .err{color:var(--red);font-size:12.5px;min-height:18px;margin-top:10px;text-align:center}
 .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
@@ -236,7 +242,13 @@ let tab='home';
 
 /* bills */
 const billActive=(b,k)=>k>=b.start&&(!b.end||k<b.end);
-function billAmt(b,k){let bk=null;for(const key in b.amounts){if(key<=k&&(bk===null||key>bk))bk=key;}return bk===null?0:b.amounts[bk];}
+function isVar(b,k){let bk=null;const m=b.modes||{};for(const key in m){if(key<=k&&(bk===null||key>bk))bk=key;}return bk===null?false:!!m[bk];}
+const billSet=(b,k)=>!isVar(b,k)||(k in b.amounts);
+function billAmt(b,k){
+  if(isVar(b,k))return b.amounts[k]||0;
+  let bk=null;for(const key in b.amounts){if(key<=k&&(bk===null||key>bk))bk=key;}return bk===null?0:b.amounts[bk];
+}
+function billLast(b,k){let bk=null;for(const key in b.amounts){if(key<k&&(bk===null||key>bk))bk=key;}return bk===null?0:b.amounts[bk];}
 const billPaid=(b,k)=>!!(b.paid&&b.paid[k]);
 
 /* ---------- period data ---------- */
@@ -340,12 +352,19 @@ function renderBills(){
     $('#tab-bills').innerHTML=`<div class="noBills"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9.5 8h5M9.5 12h5"/></svg><p>No recurring bills yet.<br>Add the ones you have to pay every month.</p><button class="btn pri" style="padding:14px 22px" data-act="add-bill">ADD A RECURRING BILL</button></div>`;
     return;
   }
-  let total=0,paidSum=0,paidN=0;
-  for(const b of list){const a=billAmt(b,view);total+=a;if(billPaid(b,view)){paidSum+=a;paidN++;}}
+  let left=0,approx=false,paidN=0;
+  for(const b of list){
+    if(billPaid(b,view))paidN++;
+    else if(billSet(b,view))left+=billAmt(b,view);
+    else{const e=billLast(b,view);left+=e;if(e)approx=true;}
+  }
   $('#tab-bills').innerHTML=`
-    <div class="sum"><b>${paidN} of ${list.length} paid</b><span>${fmt(total-paidSum)} left of ${fmt(total)}</span></div>
-    ${list.map(b=>{const p=billPaid(b,view);return`<div class="bill ${p?'paid':'due'}"><div class="bn">${esc(b.name)}</div>
-      <button class="ba" data-act="edit-bill" data-id="${b.id}">${fmt(billAmt(b,view))}</button>
+    <div class="sum"><b>${paidN} of ${list.length} paid</b><span>${approx?'≈ ':''}${fmt(left)} left to pay</span></div>
+    ${list.map(b=>{
+      const p=billPaid(b,view),v=isVar(b,view),set=billSet(b,view),est=billLast(b,view);
+      const sub=v?`<div class="bs">Varies${!set&&est?` · last ${fmt(est)}`:''}</div>`:'';
+      return`<div class="bill ${p?'paid':'due'}"><div class="bn"><div class="bt">${esc(b.name)}</div>${sub}</div>
+      <button class="ba ${set?'':'unset'}" data-act="edit-bill" data-id="${b.id}">${set?fmt(billAmt(b,view)):'Set amount'}</button>
       <button class="chk ${p?'on':''}" data-act="toggle-bill" data-id="${b.id}" aria-label="Paid">${check}</button>
       <button class="trash" data-act="del-bill" data-id="${b.id}" aria-label="Remove">${trash}</button></div>`;}).join('')}
     <button class="addb" data-act="add-bill">+ Add recurring bill</button>`;
@@ -483,33 +502,64 @@ function openAdd(which,date){
 
 /* ---------- bill dialogs ---------- */
 function billDlg(){
+  const fixedHint='It appears from this period onward. Enter 0 for months you owe nothing.';
   openDlg(`<h3>New recurring bill</h3>
-    <label class="fl" style="margin-top:0">Name<input id="bn" maxlength="30" autocomplete="off" placeholder="Rent, internet…"></label>
-    <label class="fl">Amount<input id="ba" inputmode="decimal" placeholder="0" autocomplete="off"></label>
-    <p class="hint">It appears from this period onward. Enter 0 for months you owe nothing.</p>
+    <label class="fl" style="margin-top:0">Name<input id="bn" maxlength="30" autocomplete="off" placeholder="Rent, electricity…"></label>
+    <label class="sw full"><input type="checkbox" id="bv"><span></span>Amount varies each month</label>
+    <label class="fl" id="l-ba">Amount<input id="ba" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+    <p class="hint" id="bh">${fixedHint}</p>
     <div class="err" id="err"></div><div class="actions"><button class="btn ghost" id="x">CANCEL</button><button class="btn pri" id="ok">ADD</button></div>`);
   $('#x').onclick=closeDlg;
+  $('#bv').onchange=()=>{
+    const v=$('#bv').checked;$('#l-ba').classList.toggle('dis',v);$('#ba').disabled=v;
+    $('#bh').textContent=v?`No fixed amount. You'll enter the real figure when you pay it each month, and last month's amount shows as an estimate.`:fixedHint;
+  };
   $('#ok').onclick=()=>{
     const name=$('#bn').value.trim();if(!name)return fail('Give the bill a name',$('#bn'));
-    S.bills.push({id:uid(),name,start:view,end:null,amounts:{[view]:num($('#ba').value)},paid:{}});
+    const v=$('#bv').checked;
+    S.bills.push({id:uid(),name,start:view,end:null,modes:{[view]:v},amounts:v?{}:{[view]:num($('#ba').value)},paid:{}});
     save();closeDlg();render();
   };
 }
 function editBill(id){
   const b=S.bills.find(x=>x.id===id);if(!b)return;
-  const cur=billAmt(b,view);
+  const cur=billAmt(b,view),wasVar=isVar(b,view),set=billSet(b,view),est=billLast(b,view);
+  const val=wasVar?(set?String(cur):''):(cur?String(cur):'');
   openDlg(`<h3>${esc(b.name)}</h3>
-    <label class="fl" style="margin-top:0">Amount this period<input id="ba" inputmode="decimal" value="${cur||''}" placeholder="0" autocomplete="off"></label>
-    <label class="chk-row"><input type="checkbox" id="fut" checked>Use this amount for following periods too</label>
+    <label class="sw full" style="margin-top:0"><input type="checkbox" id="bv" ${wasVar?'checked':''}><span></span>Amount varies each month</label>
+    <label class="fl">Amount this period<input id="ba" inputmode="decimal" value="${val}" placeholder="${wasVar&&est?est:'0'}" autocomplete="off"></label>
+    <label class="chk-row" id="futrow" ${wasVar?'hidden':''}><input type="checkbox" id="fut" checked>Use this amount for following periods too</label>
     <div class="err" id="err"></div><div class="actions"><button class="btn ghost" id="x">CANCEL</button><button class="btn pri" id="ok">SAVE</button></div>`);
   $('#x').onclick=closeDlg;
+  $('#bv').onchange=()=>{$('#futrow').hidden=$('#bv').checked;};
   $('#ba').addEventListener('input',()=>{if(!num($('#ba').value))$('#fut').checked=false;});
   $('#ok').onclick=()=>{
-    const v=num($('#ba').value),nk=addKey(view,1);
-    if($('#fut').checked){for(const k in b.amounts)if(k>view)delete b.amounts[k];}
-    else if(!(nk in b.amounts)){b.amounts[nk]=cur;}
-    b.amounts[view]=v;save();closeDlg();render();
+    const isV=$('#bv').checked,raw=$('#ba').value.trim(),v=num(raw),nk=addKey(view,1);
+    if(isV!==wasVar){b.modes=b.modes||{};for(const k in b.modes)if(k>view)delete b.modes[k];b.modes[view]=isV;}
+    if(isV){
+      if(raw===''){delete b.amounts[view];if(b.paid)b.paid[view]=false;}
+      else b.amounts[view]=v;
+    }else{
+      if($('#fut').checked){for(const k in b.amounts)if(k>view)delete b.amounts[k];}
+      else if(!(nk in b.amounts)){b.amounts[nk]=cur;}
+      b.amounts[view]=v;
+    }
+    save();closeDlg();render();
   };
+}
+function payDlg(id){
+  const b=S.bills.find(x=>x.id===id);if(!b)return;
+  const est=billLast(b,view);
+  openDlg(`<h3>${esc(b.name)}</h3>
+    <label class="fl" style="margin-top:0">Amount this period<input id="ba" inputmode="decimal" placeholder="${est||'0'}" autocomplete="off"></label>
+    <p class="hint">Enter what you actually paid. The bill is marked as paid.</p>
+    <div class="err" id="err"></div><div class="actions"><button class="btn ghost" id="x">CANCEL</button><button class="btn pri" id="ok">MARK PAID</button></div>`);
+  $('#x').onclick=closeDlg;
+  $('#ok').onclick=()=>{
+    const raw=$('#ba').value.trim();if(raw==='')return fail('Enter an amount',$('#ba'));
+    b.amounts[view]=num(raw);b.paid=b.paid||{};b.paid[view]=true;save();closeDlg();render();
+  };
+  setTimeout(()=>{const e=$('#ba');if(e)e.focus();},60);
 }
 
 /* ---------- events ---------- */
@@ -519,7 +569,7 @@ document.addEventListener('click',e=>{
   if(a==='edit-day')openAdd('inc',t.dataset.date);
   else if(a==='add-bill')billDlg();
   else if(a==='edit-bill')editBill(id);
-  else if(a==='toggle-bill'){const b=S.bills.find(x=>x.id===id);b.paid=b.paid||{};b.paid[view]=!b.paid[view];save();render();}
+  else if(a==='toggle-bill'){const b=S.bills.find(x=>x.id===id);b.paid=b.paid||{};if(!b.paid[view]&&!billSet(b,view)){payDlg(id);return;}b.paid[view]=!b.paid[view];save();render();}
   else if(a==='del-bill'){
     const b=S.bills.find(x=>x.id===id);
     confirmDlg(`Remove ${b.name}?`,'It will be removed from this period onward. Earlier periods keep it.','REMOVE',()=>{
